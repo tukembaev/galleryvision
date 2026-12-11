@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gallery Vision</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 20px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0d0d12;
+      color: #f4f4f6;
+    }
+
+    h1 {
+      font-size: 2rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+      text-align: center;
+    }
+
+    .subtitle {
+      color: #9a9aa6;
+      font-size: 0.95rem;
+      margin-bottom: 32px;
+      text-align: center;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      width: 100%;
+      max-width: 960px;
+    }
+
+    .card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 24px;
+      border-radius: 16px;
+      background: #171720;
+      border: 1px solid #272736;
+      color: inherit;
+      text-decoration: none;
+      transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-3px);
+      border-color: #6b6bff;
+      background: #1d1d29;
+    }
+
+    .card-title {
+      font-size: 1.15rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .card-path {
+      font-size: 0.85rem;
+      color: #8b8b99;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+  </style>
+</head>
+<body>
+  <h1>Gallery Vision</h1>
+  <p class="subtitle">Выберите раздел для открытия</p>
+
+  <div class="grid">
+    <a class="card" href="./heart-gallery/index.html">
+      <div class="card-title">Heart Gallery</div>
+      <div class="card-path">heart-gallery/</div>
+    </a>
+
+    <a class="card" href="./heart-gallery-explore/index.html">
+      <div class="card-title">Explore</div>
+      <div class="card-path">heart-gallery-explore/</div>
+    </a>
+
+    <a class="card" href="./heart-gallery-profile/index.html">
+      <div class="card-title">Profile</div>
+      <div class="card-path">heart-gallery-profile/</div>
+    </a>
+
+    <a class="card" href="./heart-gallery-store/index.html">
+      <div class="card-title">Store</div>
+      <div class="card-path">heart-gallery-store/</div>
+    </a>
+
+    <a class="card" href="./heart-gallery-world/index.html">
+      <div class="card-title">World</div>
+      <div class="card-path">heart-gallery-world/</div>
+    </a>
+    <a class="card" href="./heart-gallery-path/index.html">
+      <div class="card-title">Path</div>
+      <div class="card-path">heart-gallery-path/</div>
+    </a>
+    <a class="card" href="./heart-gallery-arena/index.html">
+      <div class="card-title">Arena</div>
+      <div class="card-path">heart-gallery-arena/</div>
+    </a>
+    <a class="card" href="./heart-gallery-leaderboard/index.html">
+      <div class="card-title">Leaderboard</div>
+      <div class="card-path">heart-gallery-leaderboard/</div>
+    </a>
+    <a class="card" href="./heart-gallery-deep/index.html">
+      <div class="card-title">Deep</div>
+      <div class="card-path">heart-gallery-deep/</div>
+    </a>
+  </div>
+</body>
+</html>

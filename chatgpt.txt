@@ -1,0 +1,1709 @@
+# **1. Общая оценка и найденные проблемы**
+
+Я изучил структуру архива и исходники. Важный момент: в архиве не девять, а **десять функциональных папок**: `heart-gallery`, `explore`, `profile`, `store`, `world`, `path`, `arena`, `leaderboard`, `deep` и `author`. Внутри учебного пути есть ещё отдельные страницы урока, повторения и коллекции. Плюс корневой `index.html` — каталог для перехода между прототипами.
+
+Главная проблема проекта сейчас не в количестве страниц, а в том, что они пока выглядят как части одной платформы, но технически и логически живут отдельными приложениями. У них повторяются данные картин, собственные состояния пользователя, балансы и правила прогресса. Поэтому простое объединение HTML-файлов в одну папку не решит проблему: сначала нужно договориться о единой модели данных и единых правилах продукта.
+
+**Моя основная рекомендация:** сохранить текущий визуальный язык и большую часть существующих сценариев, но перед переносом в React создать единый продуктовый контракт: сущности, идентификаторы, экономика, коллекция, прогресс обучения, навигация и правила соревнований.
+
+## **1. Аудит каждой папки и промпты для исправлений**
+
+Сначала важное уточнение по структуре: в архиве **10 функциональных папок**, хотя корневой каталог ссылается только на 9 — `heart-gallery-author` в нём отсутствует. В `heart-gallery-path` находятся ещё четыре самостоятельные страницы: учебный путь, урок, повторение и коллекция.
+
+### **1.&#x20;**`heart-gallery`**&#x20;— главная страница**
+
+Это скорее **презентационная страница продукта**, а не главная страница авторизованного пользователя. Она рассказывает, как работает платформа, показывает игровые механики и примеры, но не выступает полноценным центром повседневной активности.
+
+**Что советую переделать:**
+
+- Сохранить её как публичную страницу продукта, а не превращать в личный кабинет.
+- Определить, куда ведёт главный CTA: пользователь должен попадать в приложение, а не просто перемещаться по якорям лендинга.
+- Добавить отдельную главную страницу авторизованного пользователя — Dashboard / Today. Подробно опишу её в третьем пункте.
+- Использовать единую навигацию и единые ссылки на разделы платформы.
+- Добавить в корневой каталог отсутствующий раздел автора.
+
+**Промпт агенту:**
+
+```
+Review the heart-gallery landing page and prepare it for integration into one unified Gallery Vision application.
+
+Keep the existing visual design, typography, spacing, colors, animations, and layout unchanged.
+
+Treat this page as the public product landing page, not as the authenticated user dashboard.
+
+Fix all navigation and CTA links so they lead to valid routes in the unified application. Do not use placeholder anchor links where a real destination should exist.
+
+Do not redesign the page or introduce new visual elements without a functional reason.
+
+Keep the current content and visual identity. Make only the changes required for consistent navigation and future integration.
+```
+
+### **2.&#x20;**`heart-gallery-explore`**&#x20;— исследование картин по стилям и жанрам**
+
+Это одна из наиболее интересных частей проекта. Здесь используется собственная Canvas-визуализация, которая объединяет картины в большие группы по стилям и жанрам.
+
+**Главная логическая проблема:** в `main.js` есть `STYLE_COUNT` с числами вроде 1820 картин импрессионизма и 1540 картин реализма. Но эти числа используются для генерации демо-объектов. В коде прямо указано, что реальные данные дополняются демонстрационными работами ради плотности карты.
+
+Получается, что визуально пользователь может увидеть тысячи картин, хотя большая часть из них не является реальными произведениями с полноценными данными.
+
+Ещё одна проблема — отдельный `hg-explore-collection`, который хранит состояние коллекции независимо от профиля и магазина.
+
+**Что советую переделать:**
+
+- Не показывать количество демо-объектов как количество реальных произведений.
+- Визуальные заглушки маркировать как демонстрационные и не давать им выглядеть полноценными произведениями.
+- Подключить общий каталог картин, художников, направлений и жанров.
+- Удалить отдельную коллекцию Explore: добавление в коллекцию должно работать через общую сущность Collection.
+- Сохранить Canvas-реализацию. Не заменять её тысячами React-компонентов: это может ухудшить производительность.
+- Разделить реальные данные и данные, используемые исключительно для визуальной плотности.
+
+**Промпт агенту:**
+
+```
+Review heart-gallery-explore and prepare it for integration into the unified application.
+
+Preserve the existing Canvas-based visualization and its current visual appearance.
+
+Required changes:
+1. Replace local artwork, artist, movement, and genre datasets with references to the shared canonical data source.
+2. Remove the independent explore collection stored in localStorage.
+3. Collection actions must use the same user collection state as the Profile, Store, World, Artist, Learning Path, and Arena sections.
+4. Clearly distinguish real artworks from generated demo objects.
+5. Never display generated demo objects as real catalog entries or include them in real artwork counts.
+6. Generated objects must not be collectible, studied, used in quizzes, or included in rankings.
+7. Keep Canvas rendering performant. Use viewport culling and render only the visible objects where possible.
+
+Do not redesign the page. Preserve the existing layout, styles, colors, typography, animations, controls, and interaction behavior.
+```
+
+### **3.&#x20;**`heart-gallery-profile`**&#x20;— профиль пользователя**
+
+В профиле уже есть важные функции: коллекция, избранное, статистика, опыт, монеты, осколки, энергия и другие показатели.
+
+**Главная проблема:** профиль использует собственный `localStorage` — `hg-profile-v1`. В нём находятся собственные значения кошелька, коллекции, лайков и прогресса стилей.
+
+Например, в профиле по умолчанию 1240 монет и 85 осколков. В магазине — 3200 монет и 180 осколков. Это не две версии одного состояния, а два независимых состояния.
+
+Кроме того, часть статистики задана демо-значениями, а не рассчитывается из реальных действий пользователя.
+
+**Что советую переделать:**
+
+- Убрать независимое хранение баланса, коллекции и прогресса.
+- Разделить понятия:
+  - Собранные картины — Collection.
+  - Избранные картины — Favorites.
+  - Изученные картины — Knowledge.
+  - Пройденные узлы — Learning Progress.
+- Статистику рассчитывать из реальных данных пользователя.
+- Синхронизировать прогресс и награды с магазином, учебными путями и ареной.
+- Оставить вкладки Overview, Cards, Liked и Stats, если они соответствуют текущему дизайну.
+
+**Промпт агенту:**
+
+```
+Review heart-gallery-profile and integrate its user data with the unified application state.
+
+Preserve the existing visual design and all current profile sections.
+
+Required changes:
+1. Remove the independent hg-profile-v1 application state.
+2. The profile must read the same wallet, collection, favorites, learning progress, artwork knowledge, and achievements used by all other sections.
+3. Keep owned artworks and favorite artworks as separate concepts.
+4. Derive collection statistics, style progress, learning statistics, and achievement progress from shared user data.
+5. Do not maintain hardcoded balances or counters when the corresponding values can be derived from the shared state.
+6. Ensure that actions performed in the Store, World, Learning Path, Arena, and Artist pages are reflected in the Profile.
+7. Keep the current tab structure and existing interactions.
+
+Do not redesign or visually simplify the page. Preserve its current UI as closely as possible.
+```
+
+### **4.&#x20;**`heart-gallery-store`**&#x20;— магазин**
+
+Здесь есть картины, паки и учебные пути. Логика получения очков направления за новую картину и превращения дубликатов в осколки — хорошая основа.
+
+Но сейчас магазин является отдельным приложением со своим состоянием `hg-store-v2`.
+
+**Самая серьёзная техническая проблема:** магазин напрямую читает `localStorage` учебного пути `hg-path-v1` и импортирует его файл данных. Это жёсткая зависимость между двумя независимыми приложениями.
+
+**Логические несостыковки:**
+
+- Покупка пути записывается в состоянии магазина, а доступ к урокам контролируется состоянием учебного пути.
+- Учебный путь не проверяет, купил ли пользователь доступ к направлению.
+- Пользователь потенциально может открыть первый урок напрямую, даже если путь не куплен.
+- Для многих направлений магазин показывает информацию о путях, но полноценная программа существует только для кубизма.
+- В текущей логике очки направления не расходуются при открытии пути — это нормальная модель, но её нужно зафиксировать как общее правило, чтобы агент случайно не сделал их валютой.
+
+**Что советую переделать:**
+
+- Вся экономика должна иметь один источник истины.
+- Покупка картины, получение дубликата, начисление осколков и открытие пути должны быть отдельными централизованными действиями.
+- Доступ к каждому учебному пути должен проверяться общей системой доступа.
+- Не показывать путь как доступный, если для него ещё не существует учебной программы.
+- Для покупок использовать серверную транзакцию в будущем, чтобы нельзя было случайно потратить одни и те же монеты дважды.
+
+**Промпт агенту:**
+
+```
+Review heart-gallery-store and prepare it for integration with the unified Gallery Vision domain model.
+
+Preserve the current Store design, product cards, pack opening experience, tabs, animations, and interactions.
+
+Required changes:
+1. Remove the independent hg-store-v2 state.
+2. Use the shared wallet, collection, movement points, and learning-path access state.
+3. Remove direct imports of data files and localStorage keys from the Learning Path folder.
+4. Introduce shared operations for purchasing artworks, opening packs, converting duplicates into shards, and unlocking learning paths.
+5. Award movement points only when a new unique artwork is added to the collection.
+6. Keep duplicate conversion rules consistent and centralized.
+7. Movement points are progression points, not currency: do not subtract them when unlocking a path unless the product rules explicitly change.
+8. A Learning Path must be accessible only if the user has unlocked it.
+9. Do not show a fully available learning path when its actual curriculum does not exist yet. Mark unavailable paths as coming soon.
+
+For the prototype, use the unified mock state. Keep all business rules isolated from the UI so they can later be moved to the backend.
+
+Do not redesign the page.
+```
+
+### **5.&#x20;**`heart-gallery-world`**&#x20;— галерея мира**
+
+Это каталог произведений и система их открытия: подборки, полки, поиск, карточка произведения и избранное.
+
+**Главная проблема:** здесь снова собственный набор картин и отдельная система лайков `hg-world-likes-v1`.
+
+Например, картина «Звёздная ночь» имеет ID `starry-night`, а в других разделах используется `starry`. «Большая волна» также может иметь разные идентификаторы в зависимости от раздела.
+
+В результате одна и та же картина технически становится разными объектами.
+
+Ещё одна важная проблема: в коде есть процедурно сгенерированные изображения, но интерфейс содержит сведения о произведении и лицензии. Нужно чётко различать демонстрационное изображение и официальное изображение реального произведения.
+
+**Что советую переделать:**
+
+- Создать единый каталог произведений с постоянными ID.
+- Избранное хранить отдельно от коллекции.
+- Изображение, автора, год, музей, стиль, технику и лицензионные данные получать из общей сущности Artwork.
+- Не показывать сгенерированные изображения как подлинные изображения музейных произведений.
+- Ссылки `href="#"`, в частности сообщение об ошибке данных, заменить полноценными действиями или явно обозначить как временные заглушки.
+- В дальнейшем использовать эту страницу как основную точку входа в карточку произведения, а глубокое изучение открывать отдельно.
+
+**Промпт агенту:**
+
+```
+Review heart-gallery-world and integrate it with the unified artwork catalog.
+
+Preserve the current gallery shelves, artwork details, search, filters, favorites, and visual design.
+
+Required changes:
+1. Remove the independent artwork dataset and use the canonical shared Artwork entities.
+2. Normalize artwork IDs and use stable IDs across every application section.
+3. Remove the independent hg-world-likes-v1 storage.
+4. Favorites must be synchronized with the shared user favorites state.
+5. Favoriting an artwork must not automatically add it to the user's collection.
+6. Use shared artist and movement references instead of duplicated artist and movement data.
+7. Clearly identify generated placeholder images. Never present them as verified original artwork images.
+8. Keep artwork metadata and image attribution separate and traceable.
+9. Replace dead placeholder links with valid internal actions or clearly disabled prototype actions.
+
+Do not redesign the World page. Keep its existing visual identity and interactions.
+```
+
+### **6.&#x20;**`heart-gallery-path`**&#x20;— учебный путь**
+
+Внутри папки четыре страницы:
+
+- `index.html` — карта учебного пути.
+- `node.html` — отдельный урок.
+- `review.html` — повторение.
+- `collection.html` — коллекция произведений, связанных с путём.
+
+Это один из самых важных модулей, потому что он формирует образовательную часть продукта.
+
+**Нашёл несколько существенных проблем.**
+
+1. Учебный путь хранит собственные монеты и опыт в `hg-path-v1`. При завершении урока начисляет награду именно в этот локальный баланс, который не связан с профилем и магазином.
+2. В `store.js` текущий урок определяется через `current()`, а доступ к первому узлу не зависит от покупки пути в магазине. Проверка доступа к пути и проверка завершённости узлов должны быть разными вещами.
+3. Типы уроков частично определяются функцией `guessType()` через регулярные выражения по названию узла. Это ненадёжно: если агент изменит заголовок, тип урока может измениться автоматически, хотя содержание останется прежним.
+4. Есть ошибки классификации произведений:
+   - «Девочка на шаре» Пикассо отнесена к `rococo`, хотя в контексте самого произведения важен розовый период Пикассо.
+   - «Танец» Матисса помечен как фовизм, но дополнительный ключ стиля выставлен `expressionism`.
+   - «Динамизм собаки на поводке» Баллы помечен как футуризм, но дополнительный ключ — `popart`.
+   - «Герника» представлена как кубизм. Её можно рассматривать в контексте позднего творчества Пикассо и влияния кубистического языка, но не стоит подавать как типичный образец кубизма.
+5. Нужно следить, чтобы в образовательном контенте произведения, которые упоминаются как предшественники или контекст направления, не выдавались за представителей самого направления.
+6. Время и серии активности рассчитываются с помощью UTC-даты в браузере. Для будущего приложения дата и время должны рассчитываться согласованно, с учётом часового пояса пользователя.
+
+**Что советую переделать:**
+
+- Прописать тип каждого урока явно в данных, а не угадывать по названию.
+- Сделать единый уровень знания картины от 1 до 5, который используется и в профиле, и в арене.
+- Разделить прогресс прохождения пути и знания конкретных картин.
+- Сделать одну систему интервального повторения.
+- Проверять доступ к пути до открытия узлов.
+- Убрать собственные монеты и XP.
+- Проверить все художественные классификации и факты до переноса в основной продукт.
+- Не превращать повторение в бесконечный источник рейтинговых очков и наград.
+
+**Промпт агенту:**
+
+```
+Review all four pages inside heart-gallery-path:
+- index.html
+- node.html
+- review.html
+- collection.html
+
+Preserve their existing visual design and educational experience.
+
+Required changes:
+1. Remove the independent hg-path-v1 wallet, XP, and currency state.
+2. Use the shared user wallet and learning progress model.
+3. Separate learning-path completion from artwork knowledge levels.
+4. Store artwork knowledge as a shared level from 1 to 5.
+5. Make the review system use the same shared artwork knowledge records.
+6. Replace guessType() and title-based regular-expression classification with explicit lesson type metadata in the curriculum data.
+7. Check learning-path access before opening any lesson route, including direct URL access.
+8. A user must not access a locked path merely by opening node.html directly.
+9. Keep the existing spaced repetition concept, but centralize due dates, review history, and progress.
+10. Correct artwork movement and style metadata. Pay special attention to Picasso's Rose Period, Matisse's Dance, Balla's Dynamism of a Dog on a Leash, and Picasso's Guernica.
+11. Clearly distinguish artworks that are examples of Cubism from works used only as historical context or comparisons.
+12. Use one consistent time model. Store timestamps in UTC and calculate user streaks with the user's configured timezone.
+
+Do not redesign these pages. Preserve their existing layouts, styles, animations, and interactions.
+```
+
+### **7.&#x20;**`heart-gallery-arena`**&#x20;— арена**
+
+Внутри уже есть пять направлений: Home, Friends, Battles, Trials и Training. Это хороший набор — отдельные дополнительные игровые страницы пока не нужны.
+
+Но именно здесь обнаружились одни из наиболее серьёзных логических расхождений.
+
+- `ui.js` содержит отдельный баланс: 1240 монет, 42 осколка, 7 энергии и 640 XP.
+- `data.js` содержит свою коллекцию из 12 картин.
+- Там же есть `KNOW` — отдельный список уровней знания картин.
+- В `quiz.js` вопросы создаются из всего `D.P`, то есть из собственного набора картин арены. По умолчанию вопросы не фильтруются по коллекции пользователя и его изученным знаниям.
+- Если вопросов больше, чем произведений в пуле, картины начинают повторяться.
+- Соперники в некоторых матчах имитируют ответы через заранее прописанный сценарий.
+- Данные друзей и их коллекций также статические.
+
+Это не соответствует твоей задумке, где матч должен учитывать общие картины двух игроков и знания, которые действительно изучили оба.
+
+**Что советую переделать:**
+
+- Удалить внутренний баланс и статическую коллекцию.
+- Для случайного матча формировать пул из пересечения коллекций игроков.
+- Вопросы выбирать только по изученным произведениям и соответствующему уровню знания.
+- Для вызова друга использовать реальные данные его коллекции.
+- Разделить тренировку, испытания и PvP — это разные игровые режимы.
+- Сохранить три уровня подсказки в дуэлях: ручной ответ, 6 вариантов, 3 варианта.
+- В будущем реализовать серверный матч и передачу состояния через WebSocket. Сейчас явно обозначать соперника-бота как демо, а не как настоящего пользователя.
+- Награды, рейтинги и списания ресурсов рассчитывать централизованно. Не использовать повторные тренировки как бесконечный источник рейтинговых очков.
+
+**Промпт агенту:**
+
+```
+Review heart-gallery-arena and prepare it for integration with the shared Gallery Vision domain model.
+
+Preserve the current Arena sections, visual design, quiz interface, animations, and game modes.
+
+Required changes:
+1. Remove the independent wallet, collection, and artwork knowledge datasets.
+2. Use the shared user wallet, collection, learning progress, and artwork knowledge.
+3. Generate quiz questions only from artworks that are eligible for the current user and game mode.
+4. For random PvP battles, use the intersection of both players' collections.
+5. Questions must be based only on knowledge that both players have actually studied.
+6. Adapt question difficulty to the shared artwork knowledge level from 1 to 5.
+7. Do not use D.P as a universal question pool.
+8. Avoid repeating the same artwork when the selected question pool is too small. Handle insufficient pool size explicitly.
+9. Friend battles must use the real selected artwork sets and challenge types, not static demo collections.
+10. Preserve the three answer stages for friend challenges: manual answer, 6 options, and 3 options, with decreasing score values.
+11. Clearly label scripted opponents as demo bots. Do not present them as real-time human opponents.
+12. Centralize entry costs, rewards, scoring, and rating updates.
+13. Prevent repeated training and quiz attempts from generating unlimited leaderboard points.
+
+Keep all Arena functionality but connect it to shared services instead of independent mock state.
+```
+
+### **8.&#x20;**`heart-gallery-leaderboard`**&#x20;— рейтинг**
+
+Визуально это уже полноценный раздел с разными рейтингами, но его данные сейчас независимы от профиля и арены.
+
+Например, в Arena рейтинг пользователя указан как 1284, а в лидерборде для отдельных категорий используются другие жёстко заданные значения. Количество побед также отличается.
+
+Другая проблема: рейтинги генерируются из статических данных и псевдослучайных значений. Для прототипа это нормально, но в реальном продукте пользователь должен понимать, какие цифры реальные, а какие демонстрационные.
+
+**Что советую переделать:**
+
+- Сделать общий источник статистики пользователя.
+- Разделить рейтинг коллекционера, знатока искусства и участника битв.
+- Установить формулы начисления очков и хранить их централизованно.
+- Разделить сезонные, недельные и постоянные показатели.
+- Не начислять бесконечные очки за повторное прохождение одного и того же теста.
+- Демо-пользователей маркировать как демонстрационные.
+
+**Промпт агенту:**
+
+```
+Review heart-gallery-leaderboard and integrate it with the unified user and game statistics.
+
+Preserve the existing leaderboard categories, rankings, visual design, and page structure.
+
+Required changes:
+1. Remove independent hardcoded user statistics and ranking values.
+2. Read the current user's statistics from the shared application data.
+3. Keep Collection Score, Knowledge Mastery, and Battle Rating as separate metrics.
+4. Centralize the formulas used to calculate each ranking category.
+5. Separate lifetime statistics from weekly and seasonal rankings.
+6. Prevent repeated quizzes and training sessions from generating unlimited ranking points.
+7. Use the same battle results and user profile data as the Arena.
+8. Demo players may remain for the prototype, but they must be clearly identifiable as demo data.
+9. Do not show mock rankings as verified real-world rankings.
+
+Do not redesign the leaderboard. Preserve its current visual appearance and interaction patterns.
+```
+
+### **9.&#x20;**`heart-gallery-deep`**&#x20;— глубокое изучение картины**
+
+Сейчас поддерживаются две работы: «Звёздная ночь» и «Большая волна в Канагаве».
+
+**Главная техническая проблема:** код принимает только `wave`, а любое другое значение `art` автоматически превращается в `starry`. Поэтому неправильный ID или будущая третья картина откроет «Звёздную ночь», вместо того чтобы корректно обработать неизвестную страницу.
+
+Также есть отдельные ключи:
+
+- `hg-deep-bal` — баланс;
+- `hg-deep-read-*` — прогресс чтения.
+
+Они никак не связаны с общим профилем и прогрессом обучения.
+
+**Проблема содержания:** метки `src`, `crit` и `pop` разделяют подтверждённые сведения, мнения искусствоведов и популярные трактовки. Это хорошая идея, но сами метки ещё не являются полноценными источниками. У фактических утверждений должны быть реальные ссылки или библиографические записи.
+
+Также некоторые интерактивные элементы строятся вокруг визуальных слоёв картины. С учётом твоего ранее сформулированного подхода к обучению я бы не делал упор на разбор мазков, линий, палитры, композиции и увеличенные фрагменты. Гораздо ценнее история произведения, реальные люди и места, исторические события, символика и детали, которые легко пропустить.
+
+**Что советую переделать:**
+
+- Сделать страницу универсальной для любого произведения.
+- Разделить факт, научную интерпретацию и популярную гипотезу.
+- Добавить настоящие источники для исторических утверждений.
+- Привязать связанные материалы к конкретным ID картин, художников и направлений.
+- Использовать общие данные кошелька и прогресса чтения.
+- Не начислять XP и валюту повторно за одно и то же завершение главы.
+
+**Промпт агенту:**
+
+```
+Review heart-gallery-deep and prepare it for a shared dynamic artwork study system.
+
+Preserve the existing editorial visual style, chapter presentation, reading progress, and interactions.
+
+Required changes:
+1. Remove the independent deep-study wallet and localStorage progress keys.
+2. Use the shared user wallet and artwork study progress.
+3. Replace the two-artwork conditional routing with dynamic artwork ID resolution.
+4. Invalid artwork IDs must produce a proper not-found state instead of silently displaying Starry Night.
+5. Use the canonical Artwork entity and shared Artist, Movement, and related artwork references.
+6. Keep the distinction between verified facts, scholarly interpretations, and popular theories.
+7. Add traceable source metadata to factual claims. A visual source badge alone is not a citation.
+8. Make related links point to the exact artwork, artist, movement, or learning path.
+9. Prevent repeated chapter completion from granting duplicate rewards.
+10. Keep the educational focus on artwork history, context, people, places, meaning, symbolism, historical importance, and overlooked details.
+11. Do not introduce technical art-analysis sections about brushwork, line, palette, or composition unless they are necessary to explain the historical meaning of the work.
+
+Do not redesign the page.
+```
+
+### **10.&#x20;**`heart-gallery-author`**&#x20;— страница художника**
+
+Это хорошая идея, особенно хронодрево. Я бы сохранил его как одну из уникальных особенностей продукта.
+
+Но сейчас страница фактически сделана только для Ван Гога.
+
+**Нашёл следующие проблемы:**
+
+- `main.js` получает `artist` из URL, но всегда загружает один и тот же объект `ARTIST`.
+- Если передать другого художника, появляется уведомление, что показан демонстрационный Ван Гог.
+- Статистика `got: 12`, `of: 45`, `studied: 4` захардкожена.
+- Кнопка «В коллекцию» записывает отдельный флаг `hg-author-add-*`, но не добавляет произведение в коллекцию профиля.
+- Для большинства картин кнопки открытия произведения и глубокого изучения показывают заглушки.
+- Избранное художника также использует отдельное хранилище.
+
+**Что советую переделать:**
+
+- Сделать страницу динамической по `artistId`.
+- Использовать одну сущность художника и общие ссылки на его произведения.
+- Собирать хронодрево из общих данных произведений художника.
+- Не создавать статистику вручную — рассчитывать её из коллекции пользователя и изученных работ.
+- Все действия с произведениями синхронизировать с профилем и глубоким изучением.
+- Не допускать ложной связи между картинами: хронодрево должно отображать творческие периоды и хронологию, а не родословную произведений.
+
+**Промпт агенту:**
+
+```
+Review heart-gallery-author and prepare it for a dynamic artist profile system.
+
+Preserve the current Van Gogh page design, Chronotree visualization, biography sections, artwork panels, map, and interactions.
+
+Required changes:
+1. Replace the single hardcoded ARTIST object with canonical Artist data resolved by artist ID.
+2. An unknown artist ID must show a proper not-found or unavailable state. It must not silently display Van Gogh.
+3. Use canonical Artwork records for all artist works.
+4. Derive collected, studied, and key artwork statistics from the shared user collection and learning progress.
+5. Remove hardcoded user progress statistics.
+6. Remove independent artist favorite and collection localStorage keys.
+7. The Add to Collection action must update the shared collection.
+8. Artwork actions must open the exact shared artwork page and deep-study page.
+9. Keep the Chronotree as a chronological representation of the artist's creative life. Periods are branches and artworks are nodes.
+10. Do not imply that one artwork directly produced or caused another artwork.
+11. Make artist relationships explicit: teacher, colleague, influence, contemporary, or follower.
+12. Keep the current Van Gogh data as the first supported artist dataset, but make the domain model ready for additional artists.
+
+Do not redesign the page or replace its Chronotree concept.
+```
+
+### **Общие правила, которые должны исправить все десять папок**
+
+Есть проблемы, которые нельзя исправить только на отдельных страницах. Их нужно решить на уровне всего продукта.
+
+| Область           | Что сейчас не так                          | Как должно быть             |
+| ----------------- | ------------------------------------------ | --------------------------- |
+| Картины           | Разные ID одной картины                    | Один постоянный `artworkId` |
+| Художники         | Разные варианты ID и именования            | Один `artistId`             |
+| Коллекция         | Несколько независимых хранилищ             | Единая коллекция            |
+| Избранное         | Несколько независимых списков              | Один список Favorites       |
+| Баланс            | Разные значения монет и осколков           | Один Wallet                 |
+| Очки направлений  | Локальные значения в разных разделах       | Один Movement Progress      |
+| Знание картин     | Отдельный `KNOW` в арене и прогресс в пути | Один уровень знания 1–5     |
+| Учебный путь      | Собственный баланс и прогресс              | Общий Learning Progress     |
+| Глубокое изучение | Отдельный баланс и прогресс                | Общий прогресс чтения       |
+| Рейтинг           | Независимые значения                       | Единые формулы и статистика |
+
+**Особенно важно:** `starry` и `starry-night` не должны существовать как две отдельные картины. Аналогичная проблема есть и с другими произведениями. До миграции нужно создать таблицу соответствия старых идентификаторов новым. Не нужно массово переименовывать всё вслепую: сначала сопоставить записи и проверить, что разные работы случайно не объединятся.
+
+Также рекомендую сразу закрепить следующие продуктовые правила:
+
+1. **Collection не равна Favorites.** Лайк не должен выдавать пользователю картину.
+2. **Собранные картины не равны изученным.** Наличие карточки не означает, что пользователь знает произведение.
+3. **Стиль-поинты не равны рейтингу коллекции.** Это разные показатели.
+4. **Знание картины не равно прохождению учебного пути.** Можно знать картину, но не проходить весь путь, и наоборот.
+5. **Арена не должна проверять знания, которых у пользователя ещё не было возможности получить.**
+6. **Монеты, осколки, энергия и награды должны изменяться в одном месте.** В будущем это будет сервер, а не браузер.
+7. **Все настоящие произведения должны иметь проверяемые метаданные и корректные сведения об изображениях и правах использования.**
+
+Отдельная рекомендация по экономике: случайные паки лучше оставить только за внутриигровые награды, а реальные покупки сделать фиксированными и прозрачными. Не стоит строить прогресс на платном случайном результате или ставках на соревнования.
+
+## **2. Рекомендуемый стек для настоящего приложения**
+
+Я бы не стал усложнять проект микросервисами или брать тяжёлую архитектуру ради будущей масштабируемости. Для Gallery Vision оптимальный вариант — **React-приложение + отдельный NestJS API + PostgreSQL**, с единой базой данных и модульным монолитом на бэкенде.
+
+Так ты получишь быстрый интерфейс, нормальную типизацию, удобное развитие функций и возможность постепенно масштабировать проект.
+
+### **2.1. Общая архитектура**
+
+**Frontend — React 19 + TypeScript**
+
+Страницы, компоненты, анимации, Canvas, пользовательские действия
+
+REST API + WebSocket
+
+**Backend — NestJS + Node.js**
+
+Авторизация, экономика, обучение, коллекция, квизы, битвы, рейтинги
+
+**PostgreSQL**
+
+Основные данные
+
+**Redis**
+
+Кэш, очереди, онлайн-состояния
+
+Redis можно подключить по мере появления реальной необходимости в очередях и масштабировании WebSocket.
+
+### **2.2. Frontend**
+
+
+
+Моя рекомендация
+
+**React 19 + TypeScript + Vite 8**
+
+
+
+React 19.3 — актуальный релиз React на 11 декабря 2026 года. Vite 8 уже выпущен в стабильной версии и использует Rolldown в качестве сборщика. Это хорошая основа для быстрого React-приложения. 【turn311614search1】【turn776999search6】
+
+| Технология       | Для чего               | Почему именно она                                                         |
+| ---------------- | ---------------------- | ------------------------------------------------------------------------- |
+| React 19         | UI                     | Большая экосистема, компоненты и удобное развитие всех разделов           |
+| TypeScript       | Типизация              | Защита от ошибок в моделях картин, авторов, прогресса и API               |
+| Vite 8           | Сборка и dev-сервер    | Быстрая разработка и сборка                                               |
+| React Router 7   | Маршрутизация          | Вложенные маршруты, загрузка страниц по требованию, разделение кода       |
+| TanStack Query 5 | Серверные данные       | Кэширование, синхронизация и обновление данных API                        |
+| Zustand          | Локальное состояние UI | Модальные окна, выбранные фильтры, состояние Canvas и временные настройки |
+| React Hook Form  | Формы                  | Авторизация, настройки профиля, формы и редактор контента                 |
+| Zod              | Валидация              | Проверка данных и единые схемы между фронтом и бэком                      |
+| Motion           | Анимации               | Плавные переходы, анимации карточек и игровых элементов                   |
+| Vitest           | Unit-тесты             | Проверка логики компонентов и функций                                     |
+| Playwright       | E2E и визуальные тесты | Проверка реальных пользовательских сценариев и сохранения внешнего вида   |
+
+**Почему TanStack Query, а не Zustand для всего?**
+
+Это принципиальная разница:
+
+- TanStack Query отвечает за данные, которые приходят с сервера: коллекция, баланс, список картин, прогресс обучения, профиль.
+- Zustand отвечает за временное состояние интерфейса: открытое окно, выбранный фильтр, активная вкладка, состояние визуализации.
+
+TanStack Query специально предназначен для получения, кэширования, синхронизации и обновления серверного состояния. 【turn961525search9】
+
+Не нужно загружать баланс из API, копировать его в Zustand, ещё раз сохранять в `localStorage`, а потом пытаться синхронизировать все четыре состояния. Это повторит нынешнюю проблему прототипа уже в React.
+
+**Отдельно про сохранение текущего UX/UI**
+
+Я бы не использовал Tailwind, shadcn/ui, Material UI или Chakra UI для переписывания твоего интерфейса.
+
+Не потому, что эти библиотеки плохие. Просто у тебя уже есть собственный визуальный язык: карточки, шрифты, отступы, цвета, декоративные элементы, состояния и анимации. UI-библиотека может заставить агента пересобрать всё на стандартных компонентах и изменить внешний вид.
+
+Моя рекомендация:
+
+- Оставить текущий CSS и переносить его в React.
+- Сохранить CSS-переменные, классы и размеры.
+- Не менять HTML-структуру компонентов без необходимости.
+- Постепенно выделять общие компоненты, не ломая стили.
+- Для новых компонентов использовать CSS Modules или обычный CSS с общей системой переменных.
+- Сделать Playwright-скриншоты текущих страниц и сравнивать их с React-версией.
+
+**Твоя цель на первом этапе — не улучшить дизайн, а перенести текущий дизайн в React без визуальных изменений.**
+
+### **2.3. Frontend: архитектура папок**
+
+Рекомендую **Feature-Sliced Design (FSD)**, но не нужно следовать ему догматично. Для такого продукта он удобен тем, что разделяет страницы, бизнес-функции и общие сущности.
+
+```
+frontend/
+└── src/
+    ├── app/
+    │   ├── providers/
+    │   ├── router/
+    │   ├── layouts/
+    │   ├── styles/
+    │   └── App.tsx
+    │
+    ├── pages/
+    │   ├── landing/
+    │   ├── home/
+    │   ├── explore/
+    │   ├── profile/
+    │   ├── store/
+    │   ├── world/
+    │   ├── learning-path/
+    │   ├── lesson/
+    │   ├── review/
+    │   ├── arena/
+    │   ├── leaderboard/
+    │   ├── artwork/
+    │   ├── artwork-study/
+    │   ├── artist/
+    │   ├── auth/
+    │   └── settings/
+    │
+    ├── widgets/
+    │   ├── app-header/
+    │   ├── main-navigation/
+    │   ├── wallet/
+    │   ├── artwork-card/
+    │   ├── artwork-grid/
+    │   ├── profile-summary/
+    │   └── arena-panels/
+    │
+    ├── features/
+    │   ├── collect-artwork/
+    │   ├── favorite-artwork/
+    │   ├── purchase-artwork/
+    │   ├── open-pack/
+    │   ├── unlock-path/
+    │   ├── complete-lesson/
+    │   ├── review-artwork/
+    │   ├── answer-quiz/
+    │   ├── create-battle/
+    │   └── send-friend-request/
+    │
+    ├── entities/
+    │   ├── artwork/
+    │   ├── artist/
+    │   ├── movement/
+    │   ├── user/
+    │   ├── collection/
+    │   ├── wallet/
+    │   ├── learning-progress/
+    │   ├── battle/
+    │   └── leaderboard/
+    │
+    └── shared/
+        ├── api/
+        ├── ui/
+        ├── lib/
+        ├── hooks/
+        ├── config/
+        ├── assets/
+        ├── types/
+        └── styles/
+```
+
+Объяснение:
+
+- `pages` — полноценные страницы приложения.
+- `widgets` — крупные независимые блоки, которые могут повторяться на разных страницах.
+- `features` — конкретные пользовательские действия: купить картину, добавить в избранное, открыть путь.
+- `entities` — основные сущности проекта и операции над ними.
+- `shared` — переиспользуемые компоненты и общая инфраструктура.
+
+Например, кнопка «В коллекцию» на странице автора, в магазине и в галерее должна вызывать одну и ту же бизнес-функцию из `features/collect-artwork`, а не реализовывать три разных варианта добавления картины.
+
+### **2.4. Backend**
+
+
+
+Моя рекомендация
+
+**Node.js 26 LTS + NestJS 12 + PostgreSQL**
+
+
+
+На 11 декабря 2026 года Node.js 26 находится в Active LTS, а актуальный релиз NestJS 12 — 12.6.3. 【turn776999search0】【turn776999search14】
+
+| Технология                | Для чего               | Почему                                                          |
+| ------------------------- | ---------------------- | --------------------------------------------------------------- |
+| Node.js 26 LTS            | Runtime                | Поддерживаемая LTS-ветка                                        |
+| NestJS 12                 | Backend framework      | Модульная архитектура, DI, контроллеры, сервисы, WebSocket      |
+| TypeScript                | Типизация              | Один язык на фронте и бэке                                      |
+| PostgreSQL                | Основная БД            | Пользователи, картины, коллекции, обучение, экономика, рейтинги |
+| Prisma ORM                | Работа с БД            | Типобезопасные запросы и миграции                               |
+| Redis                     | Кэш и временные данные | Онлайн-статусы, очередь матчей, кэш                             |
+| Socket.IO                 | Реальные битвы         | Передача событий и синхронизация матчей                         |
+| BullMQ                    | Фоновые задачи         | Уведомления, расчёт сезонных рейтингов, отложенные задачи       |
+| Zod / Nest DTO validation | Валидация              | Проверка входящих данных                                        |
+| Swagger / OpenAPI         | API-документация       | Контракт между frontend и backend                               |
+| Argon2id                  | Пароли                 | Надёжное хеширование паролей                                    |
+
+**Почему NestJS, а не Express?**
+
+Для твоего проекта много самостоятельных бизнес-модулей: магазин, обучение, арена, друзья, рейтинг, авторы, произведения, контент.
+
+NestJS даёт структуру из коробки: модули, сервисы, контроллеры, зависимости, guards и interceptors. Так проще поддерживать границы между функциями.
+
+По производительности есть важная деталь: в NestJS 12 можно использовать `NodeAdapter`. В официальном сравнении на простых HTTP-маршрутах он показал примерно на 50% больше запросов в секунду, чем ExpressAdapter, и примерно на 5% больше FastifyAdapter. Но это именно тест простых маршрутов: при запросах к БД разница адаптеров обычно менее существенна, чем скорость самих запросов к БД. 【turn311614search15】
+
+Поэтому я бы начал с NestJS 12 и `NodeAdapter`, но отдельно проверил совместимость WebSocket Gateway с выбранной конфигурацией до её фиксации.
+
+**Почему PostgreSQL?**
+
+Потому что данные проекта сильно связаны между собой:
+
+- пользователь владеет картинами;
+- картины принадлежат художникам;
+- произведения относятся к направлениям;
+- пользователь изучает конкретные картины;
+- картины входят в учебные пути;
+- результаты обучения влияют на рейтинг;
+- матчи связывают двух пользователей и их общую коллекцию.
+
+Реляционная база здесь логичнее, чем MongoDB.
+
+PostgreSQL 19 вышел 19 ноября 2026 года. Если выбранный облачный хостинг уже официально поддерживает 19-ю версию, её можно рассматривать. Если пока нет, я бы начал с поддерживаемой версии 18 и обновился после появления проверенной поддержки у провайдера. 【turn311614search0】【turn311614search2】
+
+**Почему Prisma?**
+
+Prisma удобна для TypeScript-проекта: типобезопасный клиент, миграции и инструменты просмотра данных. Но на текущую дату есть нюанс: Prisma 8 ещё находится в Release Candidate, а Prisma 7 остаётся поддерживаемой стабильной веткой. Поэтому для консервативного production-старта я бы выбрал Prisma 7, а перед началом реальной разработки повторно проверил статус Prisma 8. 【turn776999search1】【turn776999search8】
+
+**Зачем Redis и BullMQ?**
+
+Они не должны заменять PostgreSQL.
+
+- PostgreSQL хранит постоянные данные: коллекцию, баланс, прогресс и рейтинги.
+- Redis хранит временные данные: онлайн-статусы, очередь поиска соперника, короткоживущий кэш.
+- BullMQ запускает фоновые задачи: отправку уведомлений, пересчёт недельных таблиц и другие операции, которые не требуется выполнять в HTTP-запросе.
+
+BullMQ использует Redis в качестве хранилища очередей и разделяет постановку заданий, выполнение воркерами и отслеживание событий. 【turn311614search6】
+
+**Зачем Socket.IO?**
+
+Для твоей арены. С ним можно реализовать:
+
+- поиск соперника;
+- создание комнаты;
+- приглашение друга;
+- синхронизацию вопросов;
+- таймер матча;
+- передачу ответов;
+- результат матча.
+
+При нескольких экземплярах сервера Redis Adapter позволяет распространять события между Socket.IO-серверами через Redis Pub/Sub. 【turn311614search14】
+
+### **2.5. Backend: архитектура папок**
+
+Рекомендую **Modular Monolith** — модульный монолит. Не микросервисы.
+
+```
+backend/
+└── src/
+    ├── main.ts
+    ├── app.module.ts
+    │
+    ├── common/
+    │   ├── guards/
+    │   ├── interceptors/
+    │   ├── filters/
+    │   ├── decorators/
+    │   ├── pipes/
+    │   └── utils/
+    │
+    ├── config/
+    │
+    ├── database/
+    │   ├── prisma.module.ts
+    │   └── prisma.service.ts
+    │
+    ├── modules/
+    │   ├── auth/
+    │   ├── users/
+    │   ├── artworks/
+    │   ├── artists/
+    │   ├── movements/
+    │   ├── collections/
+    │   ├── favorites/
+    │   ├── wallet/
+    │   ├── store/
+    │   ├── learning-paths/
+    │   ├── learning-progress/
+    │   ├── deep-study/
+    │   ├── quizzes/
+    │   ├── arena/
+    │   ├── battles/
+    │   ├── friends/
+    │   ├── challenges/
+    │   ├── leaderboard/
+    │   ├── notifications/
+    │   └── admin-content/
+    │
+    └── infrastructure/
+        ├── redis/
+        ├── queues/
+        ├── websocket/
+        ├── storage/
+        └── logger/
+```
+
+Внутри каждого модуля:
+
+```
+artworks/
+├── artworks.module.ts
+├── artworks.controller.ts
+├── artworks.service.ts
+├── artworks.repository.ts
+├── dto/
+└── types/
+```
+
+Например, модуль `wallet` отвечает за баланс, историю транзакций и начисление наград. Модуль `store` не должен самостоятельно увеличивать монеты или менять коллекцию: он вызывает соответствующие операции общего домена.
+
+### **2.6. Как должна выглядеть общая структура проекта**
+
+Я бы сделал один monorepo на `pnpm workspaces`. Так фронт, бэк и общие типы находятся рядом:
+
+```
+gallery-vision/
+├── apps/
+│   ├── frontend/
+│   └── backend/
+│
+├── packages/
+│   ├── contracts/
+│   ├── config/
+│   └── shared-types/
+│
+├── docs/
+│   ├── domain-model.md
+│   ├── business-rules.md
+│   ├── routes.md
+│   └── api.md
+│
+├── package.json
+└── pnpm-workspace.yaml
+```
+
+`packages/contracts` — особенно важная часть. Там будут общие схемы и контракты API, чтобы фронтенд и бэкенд не расходились в том, что такое Artwork, User, Collection, Wallet или LearningProgress.
+
+### **2.7. Важнее всего — единая модель данных**
+
+Я бы проектировал базу вокруг таких сущностей:
+
+| Сущность          | Что хранит                          |
+| ----------------- | ----------------------------------- |
+| User              | Пользователь                        |
+| Artwork           | Картина или другое произведение     |
+| Artist            | Художник                            |
+| Movement          | Художественное направление          |
+| CollectionItem    | Картина в коллекции пользователя    |
+| Favorite          | Избранное                           |
+| Wallet            | Баланс ресурсов                     |
+| WalletTransaction | История начислений и списаний       |
+| MovementProgress  | Очки направлений                    |
+| LearningPath      | Учебный путь                        |
+| PathNode          | Узел пути                           |
+| UserPathProgress  | Прогресс прохождения                |
+| ArtworkKnowledge  | Знание конкретной картины от 1 до 5 |
+| DeepStudy         | Материалы глубокого изучения        |
+| DeepChapter       | Главы глубокого изучения            |
+| ContentSource     | Источники фактической информации    |
+| QuizQuestion      | Вопросы и варианты ответов          |
+| QuizAttempt       | История попыток                     |
+| Friendship        | Дружба                              |
+| Battle            | Матч                                |
+| BattleParticipant | Участники матча                     |
+| BattleAnswer      | Ответы участников                   |
+| LeaderboardEntry  | Рейтинговые данные                  |
+| Season            | Сезон рейтинга                      |
+
+Нужна ещё таблица или сущность для изображений произведений: источник, право использования, автор изображения, URL и статус проверки. Это особенно важно, потому что у тебя художественная галерея, а не просто набор игровых иллюстраций.
+
+### **2.8. Что даст приложению реальную скорость**
+
+Сам по себе стек не сделает приложение быстрым. Для твоего конкретного проекта я бы уделил внимание следующим вещам:
+
+- **Разделение кода по маршрутам.** Explore, Arena, Deep Study и другие тяжёлые разделы не должны загружаться все при открытии главной страницы. React Router поддерживает постепенное обнаружение маршрутов; вместе с lazy loading это помогает не загружать код страниц заранее. 【turn961525search6】
+- **Canvas в Explore оставить Canvas.** Не превращать все плитки в React DOM-элементы. Рисовать только видимые элементы, использовать отсечение вне экрана.
+- **Большие списки виртуализировать.** Не рендерить сотни или тысячи карточек одновременно.
+- **Картинки хранить в CDN.** Использовать WebP/AVIF, адаптивные размеры и lazy loading.
+- **Не кэшировать всё подряд.** Настроить TanStack Query под тип данных: каталог и биографии можно хранить дольше, баланс и состояние матча обновлять чаще.
+- **Индексы PostgreSQL.** Особенно на `userId`, `artworkId`, `artistId`, `movementId`, `createdAt`, `dueAt` и полях поиска.
+- **Серверная экономика.** Покупки, награды, списания, очки и рейтинги должны проверяться и записываться на сервере.
+- **Не строить микросервисы заранее.** Сначала оптимизировать запросы, изображения и рендеринг; выносить отдельный сервис только при реальной необходимости.
+
+Мой итоговый выбор: **React 19 + TypeScript + Vite 8 + React Router 7 + TanStack Query + Zustand + NestJS 12 + PostgreSQL + Prisma + Redis + Socket.IO**. Для текущего масштаба это достаточно мощный и при этом не чрезмерно сложный стек.
+
+## **3. Каких страниц не хватает?**
+
+Мой вывод: **основные функциональные разделы уже есть. Добавлять ещё десять пользовательских страниц не нужно.** Сейчас проекту не столько не хватает разделов, сколько не хватает связности между существующими.
+
+Я бы добавил только следующие страницы и служебные разделы.
+
+### **1. Главная пользователя — Dashboard / Today**
+
+Рекомендую добавить
+
+Сейчас `heart-gallery` — презентация продукта, а `Arena Home` — главная именно игровой арены. У приложения нет полноценной персональной стартовой страницы.
+
+Её задача — дать пользователю понимание, чем он может заняться сегодня.
+
+Идейно на странице должны быть:
+
+- Продолжение последнего учебного пути.
+- Картины, которые пора повторить.
+- Ежедневная цель и текущая серия занятий.
+- Последние полученные картины.
+- Прогресс изучения направлений.
+- Персональные рекомендации по картинам.
+- Активные события и доступные испытания.
+
+Это не должен быть ещё один полноценный игровой раздел. Это персональная сводка, которая объединяет существующие функции.
+
+### **2. Авторизация и первоначальная регистрация**
+
+Нужно перед настоящим запуском
+
+Сейчас весь продукт использует демо-пользователя `lilrain`.
+
+Для настоящей платформы понадобятся:
+
+- Регистрация.
+- Вход.
+- Восстановление доступа.
+- Создание профиля.
+- Первоначальная настройка аккаунта.
+- Сохранение прогресса пользователя на сервере.
+
+Это отдельный пользовательский сценарий, а не новый основной раздел навигации.
+
+### **3. Настройки аккаунта и приватности**
+
+Нужно перед социальным запуском
+
+Сейчас у тебя есть профиль, но нет полноценного управления аккаунтом.
+
+Идейно здесь должны находиться:
+
+- Изменение имени и аватара.
+- Настройки публичности профиля.
+- Настройки видимости коллекции.
+- Управление приглашениями в битвы.
+- Настройки уведомлений.
+- Управление аккаунтом и выход из него.
+- Удаление или экспорт пользовательских данных.
+
+Это можно сделать одной небольшой страницей, доступной из профиля.
+
+### **4. Админ-панель управления контентом**
+
+Очень рекомендую
+
+Эту страницу не нужно показывать обычным пользователям. Она нужна владельцу платформы и редакторам контента.
+
+С ростом проекта тебе придётся управлять огромным количеством материалов.
+
+Админ-панель должна позволять:
+
+- Добавлять и редактировать картины.
+- Добавлять художников и художественные направления.
+- Связывать картины с авторами и направлениями.
+- Управлять учебными путями и узлами.
+- Добавлять главы глубокого изучения.
+- Прикреплять источники исторической информации.
+- Управлять изображениями и лицензиями.
+- Создавать вопросы для тестов.
+- Публиковать, редактировать и архивировать контент.
+
+Это особенно важно: если каждый новый учебный путь придётся добавлять вручную через изменение кода, развитие платформы будет медленным.
+
+### **Какие страницы я бы НЕ добавлял**
+
+| Идея                               | Моё решение                                                                     |
+| ---------------------------------- | ------------------------------------------------------------------------------- |
+| Отдельная страница всех художников | Не нужна. Достаточно поиска в Explore / World                                   |
+| Отдельная страница всех картин     | Не нужна. Уже есть World                                                        |
+| Ещё одна страница коллекции        | Не нужна. Коллекция уже есть в Profile                                          |
+| Отдельная страница достижений      | Не нужна. Можно оставить внутри Profile                                         |
+| Отдельная страница уведомлений     | Пока достаточно панели или списка уведомлений                                   |
+| Отдельная страница изучения стилей | Не нужна. Для этого есть Learning Path и Explore                                |
+| Отдельная карточка картины         | Не нужна как новый раздел: уже есть World, а Deep Study — подробное продолжение |
+
+Также я бы сохранил два самостоятельных режима исследования:
+
+- **Explore** — визуальная карта художественных стилей и жанров.
+- **World** — каталог произведений, подборки, поиск и открытие конкретных картин.
+
+Они относятся к одной области продукта, но выполняют разные задачи. Не нужно дублировать их содержимое.
+
+**Итог:** из пользовательских страниц действительно не хватает в первую очередь Dashboard, авторизации и настроек. Админ-панель нужна для управления платформой. Остальные основные страницы у тебя уже предусмотрены.
+
+## **4. Подробный промпт для объединения всех прототипов**
+
+Здесь есть очень важный момент.
+
+Я бы **не поручал агенту одновременно объединить прототипы и переписать их на React**. Это две разные задачи.
+
+Сейчас нужно получить один работающий, логически связанный проект, который останется на текущих HTML/CSS/JavaScript. Следующим этапом уже можно будет переносить его в React и подключать NestJS.
+
+### **Как должна выглядеть единая папка прототипа**
+
+```
+gallery-vision-prototype/
+│
+├── index.html
+├── README.md
+│
+├── src/
+│   ├── app/
+│   │   ├── main.js
+│   │   ├── router.js
+│   │   └── routes.js
+│   │
+│   ├── pages/
+│   │   ├── landing/
+│   │   ├── home/
+│   │   ├── explore/
+│   │   ├── profile/
+│   │   ├── store/
+│   │   ├── world/
+│   │   ├── learning-path/
+│   │   ├── lesson/
+│   │   ├── review/
+│   │   ├── arena/
+│   │   ├── leaderboard/
+│   │   ├── artwork/
+│   │   ├── artwork-study/
+│   │   ├── artist/
+│   │   └── settings/
+│   │
+│   ├── entities/
+│   │   ├── artwork/
+│   │   ├── artist/
+│   │   ├── movement/
+│   │   ├── user/
+│   │   ├── collection/
+│   │   ├── wallet/
+│   │   └── learning/
+│   │
+│   ├── data/
+│   │   ├── artworks.js
+│   │   ├── artists.js
+│   │   ├── movements.js
+│   │   ├── genres.js
+│   │   ├── learning-paths/
+│   │   ├── deep-studies/
+│   │   └── seed/
+│   │
+│   ├── services/
+│   │   ├── artwork-service.js
+│   │   ├── user-service.js
+│   │   ├── wallet-service.js
+│   │   ├── collection-service.js
+│   │   ├── learning-service.js
+│   │   ├── quiz-service.js
+│   │   ├── battle-service.js
+│   │   └── leaderboard-service.js
+│   │
+│   ├── state/
+│   │   ├── app-state.js
+│   │   └── storage.js
+│   │
+│   ├── shared/
+│   │   ├── components/
+│   │   ├── navigation/
+│   │   ├── utils/
+│   │   └── styles/
+│   │
+│   └── assets/
+│       ├── images/
+│       ├── icons/
+│       └── fonts/
+│
+└── tests/
+```
+
+Это структура именно для промежуточного прототипа, а не окончательная структура React-приложения.
+
+### **Как должны работать страницы после объединения**
+
+Предлагаю закрепить такую единую систему маршрутов:
+
+| Страница          | Маршрут                         |
+| ----------------- | ------------------------------- |
+| Публичная главная | `/`                             |
+| Dashboard         | `/home`                         |
+| Explore           | `/explore`                      |
+| Profile           | `/profile`                      |
+| Store             | `/store`                        |
+| World             | `/world`                        |
+| Учебный путь      | `/paths/cubism`                 |
+| Урок              | `/paths/cubism/lessons/:nodeId` |
+| Повторение        | `/paths/cubism/review`          |
+| Коллекция пути    | `/paths/cubism/collection`      |
+| Arena             | `/arena`                        |
+| Leaderboard       | `/leaderboard`                  |
+| Картина           | `/artworks/:artworkId`          |
+| Глубокое изучение | `/artworks/:artworkId/study`    |
+| Автор             | `/artists/:artistId`            |
+| Настройки         | `/settings`                     |
+
+Таким образом, разные HTML-файлы перестанут быть отдельными приложениями. Они станут страницами одного продукта.
+
+### **Главная задача — не просто перенести файлы, а объединить бизнес-логику**
+
+Например, сценарий покупки картины должен выглядеть так:
+
+1. Пользователь заходит в Store.
+2. Покупает картину.
+3. Общий сервис проверяет баланс.
+4. Общий сервис изменяет баланс.
+5. Картина добавляется в Collection.
+6. Начисляются очки соответствующего направления, если это новая картина.
+7. Обновляются данные Profile.
+8. Обновляются данные Author, World и Arena, где отображается эта коллекция.
+
+То есть не должно быть ситуации, когда магазин считает картину купленной, а профиль об этом ничего не знает.
+
+То же самое должно работать с обучением, рейтингами, избранным и наградами.
+
+### **Готовый промпт для AI-агента**
+
+Ниже основной промпт. Я написал его на английском, чтобы агенту было проще однозначно следовать техническим требованиям.
+
+# Gallery Vision — Unified Prototype Integration
+
+You are a senior frontend architect and product engineer.
+
+Your task is to merge all existing Gallery Vision prototype folders into ONE unified, fully connected application prototype.
+
+This is an integration and consistency task, NOT a redesign and NOT a migration to React.
+
+The current project uses HTML, CSS, and JavaScript. Keep this technology stack during this task.
+
+The final result must be one working project folder that can later serve as the single source of truth for a complete React + TypeScript frontend and NestJS backend rewrite.
+
+---
+
+# 1. SOURCE PROJECTS
+
+You must inspect and integrate all existing folders:
+
+- heart-gallery
+- heart-gallery-explore
+- heart-gallery-profile
+- heart-gallery-store
+- heart-gallery-world
+- heart-gallery-path
+- heart-gallery-arena
+- heart-gallery-leaderboard
+- heart-gallery-deep
+- heart-gallery-author
+
+Also inspect the root index.html and start.command.
+
+Do not ignore any page, JavaScript module, stylesheet, interaction, artwork, image, or existing content.
+
+The Learning Path folder includes four separate pages:
+
+- Learning Path
+- Lesson
+- Review
+- Collection
+
+All four must remain available in the unified application.
+
+# 2. CRITICAL RULE: PRESERVE THE EXISTING UX/UI
+
+The existing visual design is already approved.
+
+The most important requirement is to preserve the current interface as closely as technically possible.
+
+Do NOT:
+
+- Redesign pages.
+- Change the visual identity.
+- Replace the current typography.
+- Change colors, spacing, card dimensions, borders, shadows, or layouts without a functional necessity.
+- Replace custom components with generic UI libraries.
+- Simplify complex pages.
+- Remove animations.
+- Replace the Explore Canvas implementation with thousands of DOM elements.
+- Rewrite the visual design from scratch.
+
+Preserve existing HTML structures where practical, existing CSS classes, CSS variables, and stylesheets.
+
+You may reorganize files and imports, but do not change the visual result.
+
+If shared components are extracted, their appearance must remain identical to the original versions.
+
+Do not merge different headers into one generic header if that would change the existing visual appearance. Shared navigation logic is desirable; visual uniformity that changes a page is not.
+
+# 3. CREATE A NEW PROJECT DIRECTORY
+
+Create a new directory named:
+
+gallery-vision-prototype
+
+Do not destructively modify the original source folders.
+
+Copy and reorganize the source code into the new directory.
+
+The new directory must become the only unified prototype that future AI agents need to inspect.
+
+All assets must be copied and all references updated.
+
+You may deduplicate identical image files, but only when their content is actually identical. Do not remove assets that have different visual content.
+
+Do not leave imports pointing to the original separate project folders.
+
+# 4. BUILD ONE APPLICATION SHELL AND ROUTER
+
+Create one application entry point and a single routing system.
+
+Use the History API or another lightweight routing solution compatible with the current vanilla JavaScript project.
+
+All pages must be accessible through stable internal routes.
+
+Required routes:
+
+- /
+- /home
+- /explore
+- /profile
+- /store
+- /world
+- /paths/cubism
+- /paths/cubism/lessons/:nodeId
+- /paths/cubism/review
+- /paths/cubism/collection
+- /arena
+- /leaderboard
+- /artworks/:artworkId
+- /artworks/:artworkId/study
+- /artists/:artistId
+- /settings
+
+The root route must remain the public product landing page.
+
+The authenticated product dashboard should be a separate route at /home.
+
+Create a lightweight dashboard using the existing visual language and existing product information. Do not redesign the landing page to make it a dashboard.
+
+All internal links, cards, buttons, navigation items, and related-content links must lead to valid routes.
+
+Directly opening a route in the browser must work.
+
+The browser Back and Forward buttons must work.
+
+Unknown routes must produce a proper not-found state.
+
+# 5. CREATE A CANONICAL DOMAIN DATA MODEL
+
+This is one of the most important parts of the task.
+
+Currently, the same artworks, artists, movements, user collection, wallet, and progress are duplicated across multiple folders.
+
+Create one canonical data source for every domain entity.
+
+Required canonical entities:
+
+- Artwork
+- Artist
+- Movement
+- Genre
+- User
+- Collection
+- Favorite
+- Wallet
+- WalletTransaction
+- MovementProgress
+- LearningPath
+- PathSection
+- LearningNode
+- UserPathProgress
+- ArtworkKnowledge
+- DeepStudy
+- DeepStudyChapter
+- ContentSource
+- QuizQuestion
+- QuizAttempt
+- Friendship
+- Battle
+- Challenge
+- LeaderboardStats
+
+Use stable IDs.
+
+Every artwork must have exactly one canonical artwork ID.
+
+Every artist must have exactly one canonical artist ID.
+
+Every page must reference these canonical entities instead of defining its own copy.
+
+Create centralized data modules, for example:
+
+- data/artworks.js
+- data/artists.js
+- data/movements.js
+- data/genres.js
+- data/learning-paths/
+- data/deep-studies/
+
+Do not copy artwork records into every page module.
+
+Pages should consume shared data through services.
+
+# 6. NORMALIZE EXISTING IDS AND CONTENT
+
+Inspect all existing IDs and create an explicit mapping from legacy IDs to canonical IDs.
+
+For example:
+
+- starry
+- starry-night
+
+These must resolve to one canonical artwork.
+
+Do the same for all other duplicated artwork IDs.
+
+Normalize artist IDs and movement IDs too.
+
+Do not blindly rename records. Check that two different artworks are not accidentally merged.
+
+Keep the existing artwork information, descriptions, years, dimensions, museums, movements, and related information.
+
+Correct clearly inconsistent metadata when the source project already provides enough information to identify the mismatch.
+
+Pay special attention to:
+
+- Picasso's Rose Period.
+- Matisse's Dance.
+- Giacomo Balla's Dynamism of a Dog on a Leash.
+- Picasso's Guernica.
+- The distinction between artworks that are actual Cubist examples and artworks used only as historical context or comparisons.
+
+Do not silently invent historical facts. Preserve uncertain content as uncertain and document records that need editorial verification.
+
+# 7. ONE USER STATE — ONE SOURCE OF TRUTH
+
+Currently, Profile, Store, Learning Path, Arena, World, Explore, Deep Study, and Artist each use different localStorage keys and independent state.
+
+Remove this architecture.
+
+Create one centralized application state and one storage adapter.
+
+For the prototype, use one versioned localStorage key, for example:
+
+galleryvision:prototype:v1
+
+Pages must never independently read or write unrelated localStorage keys.
+
+All state changes must go through shared services.
+
+Required shared state:
+
+- User profile
+- Wallet
+- Collection
+- Favorites
+- Movement points
+- Learning-path access
+- Learning progress
+- Artwork knowledge
+- Deep-study progress
+- Achievements
+- Arena statistics
+- Leaderboard statistics
+
+IMPORTANT:
+
+Do not merge duplicated demo balances by adding them together.
+
+The existing folders contain different artificial starting balances. They are not real transaction history.
+
+Create one deliberate, consistent demo user seed.
+
+Use one explicit collection seed. Do not blindly add every artwork from every old demo collection into the new user's collection.
+
+Document the initial demo balances and collection in one seed file.
+
+The same state must be displayed consistently on every page.
+
+# 8. CENTRALIZE ALL BUSINESS LOGIC
+
+Create shared services for:
+
+- artwork-service
+- user-service
+- wallet-service
+- collection-service
+- learning-service
+- quiz-service
+- battle-service
+- leaderboard-service
+
+Pages must call these services instead of implementing business rules independently.
+
+The services should be isolated from DOM rendering so they can later be replaced by real API requests.
+
+For example:
+
+Store should not directly modify profile balances.
+
+Learning Path should not maintain its own wallet.
+
+Arena should not have its own collection.
+
+Artist must not use a separate localStorage flag to simulate adding an artwork to the collection.
+
+All these operations must update the same shared application state.
+
+# 9. ECONOMY AND COLLECTION RULES
+
+Preserve the existing game economy concept, but make its logic consistent.
+
+Required rules:
+
+1. Collection and Favorites are separate.
+2. Favoriting an artwork does not add it to the collection.
+3. A newly collected unique artwork grants movement points according to the existing rarity rules.
+4. Duplicate artworks are converted into shards according to the shared duplicate rules.
+5. Movement points are progression points, not currency.
+6. Unlocking a Learning Path requires the required movement points and the specified coin payment.
+7. Movement points are not consumed when unlocking a path unless explicitly defined by the product rules.
+8. All wallet changes must go through wallet-service.
+9. Keep a transaction history for all rewards, purchases, and deductions.
+10. Repeated actions must not accidentally grant duplicate first-time rewards.
+
+Use one consistent set of balances everywhere.
+
+# 10. LEARNING PATH RULES
+
+Keep the existing Cubism Learning Path and all its lesson content.
+
+Keep the four original Learning Path pages.
+
+Unify:
+
+- Path access
+- Section completion
+- Lesson completion
+- Review progress
+- Artwork knowledge
+- XP rewards
+- Coin rewards
+- Streaks
+- Due reviews
+
+Important distinctions:
+
+- Completing a Learning Path node is not the same as mastering an artwork.
+- Owning an artwork is not the same as studying it.
+- Artwork knowledge must use one shared level from 1 to 5.
+- The Review page must use the same knowledge records as Profile and Arena.
+- Locked paths must remain inaccessible, including through manually opened lesson URLs.
+- Unlocking paths must use the shared access state.
+
+Replace title-based lesson type detection with explicit lesson type metadata.
+
+Do not infer lesson types using regular expressions over lesson titles.
+
+# 11. ARENA RULES
+
+Keep all existing Arena areas:
+
+- Home
+- Friends
+- Battles
+- Trials
+- Training
+
+Remove its independent collection, wallet, and KNOW dataset.
+
+All Arena questions must use canonical artwork and artist data.
+
+Question eligibility:
+
+- A user should not be tested on an artwork that they have not studied.
+- Difficulty must correspond to the user's shared artwork knowledge level.
+- Random PvP battles must use the intersection of the two players' collections.
+- Both players must have studied the relevant artwork before it becomes eligible for a knowledge-based question.
+- Do not silently repeat artworks when the question pool is too small.
+- Friend challenges must use the selected artwork set and selected challenge types.
+- Preserve the three answer stages: manual answer, six options, and three options.
+
+Scripted opponents must be clearly identified as demo bots.
+
+Do not present demo bots as real online users.
+
+Keep the game rules and rewards centralized so they can later run on the backend.
+
+# 12. LEADERBOARD RULES
+
+Use shared user and Arena statistics.
+
+Keep the distinction between:
+
+- Collection Score
+- Knowledge Mastery
+- Battle Rating
+
+These are separate rankings.
+
+Do not use independent hardcoded user values.
+
+Keep demo competitors, but label them as demo records.
+
+Prevent repeated training sessions and repeated quizzes from generating unlimited leaderboard points.
+
+Separate lifetime, weekly, and seasonal ranking data.
+
+# 13. WORLD AND EXPLORE RULES
+
+Keep both sections.
+
+World is the artwork catalog and discovery experience.
+
+Explore is the visual exploration experience based on artistic movements and genres.
+
+Use the same canonical artwork entities in both.
+
+Favorites must be shared.
+
+Generated visual placeholders may be used for visual density in Explore, but:
+
+- They must be clearly marked as demo objects.
+- They must not count as real artworks.
+- They must not be collectible.
+- They must not be used in Learning Paths.
+- They must not be used in quizzes or rankings.
+- They must not be presented as verified museum images.
+
+Keep the existing Canvas rendering in Explore.
+
+# 14. DEEP STUDY RULES
+
+Use one dynamic artwork route.
+
+An artwork ID must resolve to its canonical Artwork entity and its associated DeepStudy content.
+
+Do not use a conditional that defaults every unknown artwork ID to Starry Night.
+
+Keep verified facts, scholarly interpretations, and popular theories distinct.
+
+ContentSource records must contain actual source information rather than only a visual badge.
+
+The deep-study progress and reading rewards must use the shared user state.
+
+Repeated chapter completion must not grant duplicate first-time rewards.
+
+Keep the current editorial style and chapter experience.
+
+# 15. ARTIST PAGE RULES
+
+Make Artist pages dynamic by artist ID.
+
+Use canonical Artist and Artwork entities.
+
+The Chronotree must be generated from the artist's artwork records and creative periods.
+
+Do not use separate artist collection or favorite storage.
+
+All artwork actions must open the corresponding canonical artwork or deep-study route.
+
+Artist statistics must be derived from the shared user collection and learning progress.
+
+Keep Van Gogh as the first supported artist dataset, while making the data model ready for additional artists.
+
+Unknown artist IDs must show an unavailable or not-found state, not a different artist.
+
+# 16. VISUAL AND TECHNICAL INTEGRATION
+
+The final project must:
+
+- Have one application entry point.
+- Have one routing system.
+- Have one shared state.
+- Have one canonical artwork dataset.
+- Have one canonical artist dataset.
+- Have one wallet.
+- Have one collection.
+- Have one favorites system.
+- Have one learning-progress system.
+- Have one artwork knowledge system.
+- Have shared services for all business operations.
+
+Keep page-specific styles where necessary.
+
+Extract common styles only when doing so does not change the appearance.
+
+Do not load heavy page scripts on routes that do not use them.
+
+Lazy-load page modules where practical.
+
+Keep Canvas rendering performant.
+
+Fix broken asset paths and broken internal links.
+
+Remove unused duplicate files only after confirming they are not used.
+
+# 17. MOCK API LAYER
+
+Although this is still a frontend prototype, introduce a small service layer that imitates future backend calls.
+
+Examples:
+
+- artworkService.getById()
+- artworkService.getAll()
+- collectionService.addArtwork()
+- collectionService.getCollection()
+- walletService.purchaseArtwork()
+- walletService.getBalance()
+- learningService.completeNode()
+- learningService.unlockPath()
+- quizService.generateQuestions()
+- battleService.createMatch()
+- leaderboardService.getRanking()
+
+These services may use the local prototype state for now.
+
+Do not make pages directly depend on localStorage.
+
+The later React application should be able to replace these mock implementations with real API requests without rewriting the business logic inside every page.
+
+# 18. QUALITY ASSURANCE
+
+After integration, test all routes and interactions.
+
+Required acceptance criteria:
+
+1. All ten source modules are represented in the unified application.
+2. All four Learning Path pages work.
+3. All internal navigation links resolve correctly.
+4. There are no references to the old separate project directories.
+5. There are no independent localStorage keys for the same user data.
+6. Changing the wallet in one section updates every other section.
+7. Adding an artwork updates the Profile, collection, Store, Artist, and relevant Arena data.
+8. Favorites remain separate from collection ownership.
+9. Learning Path purchases and direct lesson access obey the same unlock rules.
+10. Learning completion updates shared XP, coins, progress, and artwork knowledge.
+11. Arena questions respect collection and knowledge eligibility.
+12. Leaderboard values use consistent user and Arena statistics.
+13. Deep Study works through dynamic artwork IDs.
+14. Artist pages resolve the correct artist.
+15. No demo artwork is presented as a real collectible artwork.
+16. No broken images.
+17. No dead internal links.
+18. No critical console errors.
+19. Browser Back and Forward navigation work.
+20. The visual appearance remains as close as possible to the original prototype.
+
+Use browser-based testing and screenshots to compare the unified pages with the original pages.
+
+# 19. DOCUMENTATION
+
+Create a README.md in the root of the new project.
+
+It must describe:
+
+- The project structure.
+- All available routes.
+- The canonical domain entities.
+- The shared state architecture.
+- The business rules.
+- The mock service layer.
+- The demo seed data.
+- The relationship between World and Explore.
+- The relationship between Artwork page and Deep Study.
+- The relationship between Profile, Collection, and Favorites.
+- The relationship between Learning Path progress and Artwork Knowledge.
+- Any remaining limitations or unfinished functionality.
+
+Also document any data records that still require historical or editorial verification.
+
+# 20. IMPORTANT EXECUTION RULE
+
+Do not attempt to migrate the project to React, TypeScript, NestJS, or PostgreSQL during this task.
+
+Do not start a redesign.
+
+Do not remove existing product features to make the integration easier.
+
+Work in the new gallery-vision-prototype folder and keep the original source folders untouched.
+
+First inspect the complete source project, then create the unified architecture, then integrate pages and data, then implement shared services, then test the complete application.
+
+Do not stop after creating the folder structure. The final deliverable must be a working, connected prototype.
+
+The final result should be one coherent Gallery Vision application, not ten prototypes placed next to each other.
+
+## **Как я рекомендую выполнять работу по этапам**
+
+Не отправляй агенту все задачи на переписывание фронта и бэка одновременно. Последовательность важна, иначе он может построить новую архитектуру поверх старых противоречий.
+
+1. **Этап 1 — единый прототип**
+
+   Запусти большой промпт выше. Получи одну папку со всеми страницами и согласованной логикой.
+2. **Этап 2 — проверка бизнес-логики**
+
+   Отдельно проверь кошелёк, коллекцию, избранное, учебный прогресс, уровни знания картин, открытие путей и арену. Не переходи дальше, пока эти правила не работают согласованно.
+3. **Этап 3 — техническая документация**
+
+   Попроси агента описать доменные сущности, API-контракты, правила экономики, маршруты и связи между страницами. Это станет основой для backend.
+4. **Этап 4 — backend**
+
+   Реализуй NestJS, PostgreSQL, авторизацию, миграции, API и серверную бизнес-логику. Сначала базовые сущности и экономика, затем обучение и социальные функции.
+5. **Этап 5 — React frontend**
+
+   Переноси страницы из единого прототипа по одной, сохраняя CSS и сравнивая визуальные скриншоты. Не переписывай все страницы одним заданием.
+6. **Этап 6 — Arena и real-time**
+
+   После реализации пользователей, друзей, коллекций и знаний подключай реальные битвы через WebSocket.
+
+**Самое главное:** не позволяй AI-агенту на этапе объединения «улучшать» дизайн, менять визуальную структуру или придумывать новые механики. Его задача — превратить десять разрозненных прототипов в одно согласованное приложение. Только после этого имеет смысл начинать полноценную разработку.
+
+И ещё один принцип: **единый прототип должен стать не просто общей папкой с файлами, а эталонным описанием того, как Gallery Vision работает как продукт.** Тогда при переходе на React и NestJS агентам не придётся заново угадывать правила каждой страницы.&#x20;
